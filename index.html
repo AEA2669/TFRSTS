@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>TFR Viewer (GitHub Pages Auto-CORS)</title>
+<style>
+  body { font-family: Arial; padding: 20px; background: #f5f5f5; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { padding: 8px; border-bottom: 1px solid #ddd; }
+  th { background: #eee; }
+</style>
+</head>
+<body>
+
+<h2>Active Temporary Flight Restrictions (TFRs)</h2>
+<button onclick="loadTFRs()">Load TFRs</button>
+<p id="status"></p>
+
+<table>
+<thead>
+<tr>
+  <th>NOTAM</th>
+  <th>Type</th>
+  <th>Location</th>
+  <th>Start</th>
+  <th>End</th>
+</tr>
+</thead>
+<tbody id="tfrBody">
+<tr><td colspan="5">Click “Load TFRs”</td></tr>
+</tbody>
+</table>
+
+<script>
+const FAA_URL = "https://tfr.faa.gov/tfr_data.json";
+
+// GitHub Pages–safe proxy framework
+const proxies = [
+  url => "https://cors.isomorphic-git.org/" + url,
+  url => "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+  url => "https://thingproxy.freeboard.io/fetch/" + url,
+  url => "https://corsproxy.io/?" + encodeURIComponent(url),
+  url => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url)
+];
+
+async function fetchWithFallback(url) {
+  for (let build of proxies) {
+    const proxyUrl = build(url);
+    try {
+      console.log("Trying:", proxyUrl);
+      const res = await fetch(proxyUrl);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } catch (e) {
+      console.warn("Proxy failed:", proxyUrl, e);
+    }
+  }
+  throw new Error("All CORS proxies failed.");
+}
+
+async function loadTFRs() {
+  document.getElementById("status").innerText = "Loading…";
+
+  try {
+    const data = await fetchWithFallback(FAA_URL);
+
+    const body = document.getElementById("tfrBody");
+    body.innerHTML = "";
+
+    data.tfrs.forEach(tfr => {
+      const row = `
+        <tr>
+          <td>${tfr.notam_number}</td>
+          <td>${tfr.type}</td>
+          <td>${tfr.location}</td>
+          <td>${tfr.start_time}</td>
+          <td>${tfr.end_time}</td>
+        </tr>
+      `;
+      body.innerHTML += row;
+    });
+
+    document.getElementById("status").innerText =
+      "Loaded " + data.tfrs.length + " TFRs";
+  } catch (err) {
+    document.getElementById("status").innerText =
+      "Error loading TFRs: " + err;
+  }
+}
+</script>
+
+</body>
+</html>
